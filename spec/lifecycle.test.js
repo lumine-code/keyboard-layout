@@ -1,5 +1,7 @@
 "use strict";
 
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -19,17 +21,17 @@ function runChild(source, { exposeGc = false } = {}) {
     timeout: 15000,
   });
   const details = [result.error?.message, result.stdout, result.stderr].filter(Boolean).join("\n");
-  expect(result.error).withContext(details).toBeUndefined();
-  expect(result.signal).withContext(details).toBeNull();
-  expect(result.status).withContext(details).toBe(0);
+  assert.equal(result.error, undefined, details);
+  assert.equal(result.signal, null, details);
+  assert.equal(result.status, 0, details);
 }
 
-function loadWrapper(platform = "linux") {
+function loadWrapper(t, platform = "linux") {
   const native = {
     layout: "same-layout",
     generation: 1,
     keymapReads: 0,
-    dispose: jasmine.createSpy("native dispose"),
+    dispose: t.mock.fn(),
   };
   class KeyboardLayoutManager {
     constructor(callback) {
@@ -59,7 +61,7 @@ function loadWrapper(platform = "linux") {
   }
 
   const timers = new Map();
-  const unref = jasmine.createSpy("timer unref");
+  const unref = t.mock.fn();
   const sandbox = {
     module: { exports: {} },
     process: { platform },
@@ -199,29 +201,32 @@ describe("Native keyboard layout lifecycle", () => {
 });
 
 describe("Keyboard layout wrapper lifecycle", () => {
-  it("refreshes a cached keymap before notifying observers of a same-name change", () => {
-    const { api, native } = loadWrapper();
+  it("refreshes a cached keymap before notifying observers of a same-name change", (t) => {
+    const { api, native } = loadWrapper(t);
     const first = api.getCurrentKeymap();
-    expect(api.getCurrentKeymap()).toBe(first);
-    expect(native.keymapReads).toBe(1);
+    assert.equal(api.getCurrentKeymap(), first);
+    assert.equal(native.keymapReads, 1);
 
-    const observer = jasmine.createSpy("layout observer").and.callFake(() => {
-      expect(api.getCurrentKeymap().KeyA.unmodified).toBe("2");
+    const observer = t.mock.fn(() => {
+      assert.equal(api.getCurrentKeymap().KeyA.unmodified, "2");
     });
     const subscription = api.onDidChangeCurrentKeyboardLayout(observer);
     native.generation = 2;
     native.notify();
 
-    expect(observer).toHaveBeenCalledOnceWith("same-layout");
-    expect(api.getCurrentKeymap()).not.toBe(first);
-    expect(native.keymapReads).toBe(2);
+    assert.deepEqual(
+      observer.mock.calls.map((call) => call.arguments),
+      [["same-layout"]],
+    );
+    assert.notEqual(api.getCurrentKeymap(), first);
+    assert.equal(native.keymapReads, 2);
     subscription.dispose();
     api.dispose();
   });
 
-  it("disposes native resources once and rejects new work after disposal", () => {
-    const { api, native } = loadWrapper();
-    const observer = jasmine.createSpy("layout observer");
+  it("disposes native resources once and rejects new work after disposal", (t) => {
+    const { api, native } = loadWrapper(t);
+    const observer = t.mock.fn();
     const subscription = api.onDidChangeCurrentKeyboardLayout(observer);
     api.getCurrentKeymap();
     api.dispose();
@@ -229,47 +234,48 @@ describe("Keyboard layout wrapper lifecycle", () => {
     subscription.dispose();
     native.notify();
 
-    expect(native.dispose).toHaveBeenCalledTimes(1);
+    assert.equal(native.dispose.mock.callCount(), 1);
     for (const method of [
       "getCurrentKeymap",
       "getCurrentKeyboardLayout",
       "getCurrentKeyboardLanguage",
       "getInstalledKeyboardLanguages",
     ]) {
-      expect(() => api[method]())
-        .withContext(method)
-        .toThrow();
+      assert.throws(() => api[method](), undefined, method);
     }
-    expect(() => api.onDidChangeCurrentKeyboardLayout(observer)).toThrow();
-    expect(() => api.observeCurrentKeyboardLayout(observer)).toThrow();
-    expect(observer).not.toHaveBeenCalled();
+    assert.throws(() => api.onDidChangeCurrentKeyboardLayout(observer));
+    assert.throws(() => api.observeCurrentKeyboardLayout(observer));
+    assert.equal(observer.mock.callCount(), 0);
   });
 
-  it("polls Windows layouts only while subscribed and unreferences the timer", () => {
-    const { api, native, timers, unref } = loadWrapper("win32");
-    expect(timers.size).toBe(0);
-    const observer = jasmine.createSpy("layout observer");
+  it("polls Windows layouts only while subscribed and unreferences the timer", (t) => {
+    const { api, native, timers, unref } = loadWrapper(t, "win32");
+    assert.equal(timers.size, 0);
+    const observer = t.mock.fn();
     const first = api.onDidChangeCurrentKeyboardLayout(observer);
     const second = api.onDidChangeCurrentKeyboardLayout(() => {});
-    expect(timers.size).toBe(1);
-    expect(unref).toHaveBeenCalledTimes(1);
+    assert.equal(timers.size, 1);
+    assert.equal(unref.mock.callCount(), 1);
 
     const tick = [...timers.values()][0];
     tick();
-    expect(observer).not.toHaveBeenCalled();
+    assert.equal(observer.mock.callCount(), 0);
     native.layout = "another-layout";
     tick();
     tick();
-    expect(observer).toHaveBeenCalledOnceWith("another-layout");
+    assert.deepEqual(
+      observer.mock.calls.map((call) => call.arguments),
+      [["another-layout"]],
+    );
 
     first.dispose();
     first.dispose();
-    expect(timers.size).toBe(1);
+    assert.equal(timers.size, 1);
     second.dispose();
-    expect(timers.size).toBe(0);
+    assert.equal(timers.size, 0);
     api.onDidChangeCurrentKeyboardLayout(() => {});
-    expect(timers.size).toBe(1);
+    assert.equal(timers.size, 1);
     api.dispose();
-    expect(timers.size).toBe(0);
+    assert.equal(timers.size, 0);
   });
 });

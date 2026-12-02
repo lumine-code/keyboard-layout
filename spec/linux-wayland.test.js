@@ -1,14 +1,18 @@
 "use strict";
 
-if (process.platform === "linux") {
-  const fs = require("node:fs");
-  const net = require("node:net");
-  const os = require("node:os");
-  const path = require("node:path");
-  const { spawn } = require("node:child_process");
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
+const fs = require("node:fs");
+const net = require("node:net");
+const os = require("node:os");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
 
-  describe("Wayland initialization", () => {
-    it("falls back to X11 when a compositor accepts the connection but sends no keymap", async () => {
+describe("Wayland initialization", { skip: process.platform !== "linux" }, () => {
+  it(
+    "falls back to X11 when a compositor accepts the connection but sends no keymap",
+    { timeout: 12000 },
+    async () => {
       const runtimeDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "keyboard-layout-stalled-"));
       fs.chmodSync(runtimeDirectory, 0o700);
       const sockets = new Set();
@@ -55,13 +59,13 @@ if (process.platform === "linux") {
             resolve({ status, signal });
           });
         });
-        expect(result.signal).toBeNull();
-        expect(result.status).withContext(stderr).toBe(0);
+        assert.equal(result.signal, null);
+        assert.equal(result.status, 0, stderr);
       } finally {
         for (const socket of sockets) socket.destroy();
         await new Promise((resolve) => server.close(resolve));
         fs.rmSync(runtimeDirectory, { recursive: true, force: true });
       }
-    }, 12000);
-  });
-}
+    },
+  );
+});

@@ -50,12 +50,6 @@ module.exports = [
   },
   {
     files: ["spec/**", "test/**", "scripts/**", "benchmark/**"],
-    languageOptions: {
-      globals: {
-        ...globals.jasmine,
-        ...globals.mocha,
-      },
-    },
     rules: {
       "n/no-unpublished-require": "off",
       "n/no-extraneous-require": "off",

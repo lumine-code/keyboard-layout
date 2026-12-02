@@ -1,5 +1,7 @@
 "use strict";
 
+const assert = require("node:assert/strict");
+const { describe, it } = require("node:test");
 const KeyboardLayout = require("../lib/keyboard-layout");
 
 describe("Keyboard Layout", () => {
@@ -9,7 +11,7 @@ describe("Keyboard Layout", () => {
         const currentLayout = KeyboardLayout.getCurrentKeyboardLayout();
         switch (currentLayout) {
           case "com.apple.keylayout.Dvorak":
-            expect(KeyboardLayout.getCurrentKeymap()["KeyS"]).toEqual({
+            assert.deepEqual(KeyboardLayout.getCurrentKeymap()["KeyS"], {
               unmodified: "o",
               withShift: "O",
               withAltGraph: "ø",
@@ -18,7 +20,7 @@ describe("Keyboard Layout", () => {
             break;
 
           case "00010409":
-            expect(KeyboardLayout.getCurrentKeymap()["KeyS"]).toEqual({
+            assert.deepEqual(KeyboardLayout.getCurrentKeymap()["KeyS"], {
               unmodified: "o",
               withShift: "O",
               withAltGraph: null,
@@ -27,7 +29,7 @@ describe("Keyboard Layout", () => {
             break;
 
           case "com.apple.keylayout.US":
-            expect(KeyboardLayout.getCurrentKeymap()["KeyS"]).toEqual({
+            assert.deepEqual(KeyboardLayout.getCurrentKeymap()["KeyS"], {
               unmodified: "s",
               withShift: "S",
               withAltGraph: "ß",
@@ -36,7 +38,7 @@ describe("Keyboard Layout", () => {
             break;
 
           case "00000409":
-            expect(KeyboardLayout.getCurrentKeymap()["KeyS"]).toEqual({
+            assert.deepEqual(KeyboardLayout.getCurrentKeymap()["KeyS"], {
               unmodified: "s",
               withShift: "S",
               withAltGraph: null,
@@ -46,12 +48,10 @@ describe("Keyboard Layout", () => {
 
           default: {
             const key = KeyboardLayout.getCurrentKeymap()["KeyS"];
-            expect(key.unmodified).toBeDefined();
-            expect(key.withShift).toBeDefined();
-            expect(key.withAltGraph === null || typeof key.withAltGraph === "string").toBe(true);
-            expect(
-              key.withAltGraphShift === null || typeof key.withAltGraphShift === "string",
-            ).toBe(true);
+            assert.notEqual(key.unmodified, undefined);
+            assert.notEqual(key.withShift, undefined);
+            assert.ok(key.withAltGraph === null || typeof key.withAltGraph === "string");
+            assert.ok(key.withAltGraphShift === null || typeof key.withAltGraphShift === "string");
           }
         }
       });
@@ -60,44 +60,44 @@ describe("Keyboard Layout", () => {
     describe(".getCurrentKeyboardLayout()", () => {
       it("returns the current keyboard layout", () => {
         const layout = KeyboardLayout.getCurrentKeyboardLayout();
-        expect(typeof layout).toBe("string");
-        expect(layout.length).toBeGreaterThan(0);
+        assert.equal(typeof layout, "string");
+        assert.ok(layout.length > 0);
       });
     });
 
     describe(".observeCurrentKeyboardLayout(callback)", () => {
-      it("calls back immediately with the current keyboard layout", () => {
-        const callback = jasmine.createSpy("observeCurrentKeyboardLayout");
+      it("calls back immediately with the current keyboard layout", (t) => {
+        const callback = t.mock.fn();
         const disposable = KeyboardLayout.observeCurrentKeyboardLayout(callback);
         disposable.dispose();
-        expect(callback).toHaveBeenCalledTimes(1);
-        const layout = callback.calls.argsFor(0)[0];
-        expect(typeof layout).toBe("string");
-        expect(layout.length).toBeGreaterThan(0);
+        assert.equal(callback.mock.callCount(), 1);
+        const [layout] = callback.mock.calls[0].arguments;
+        assert.equal(typeof layout, "string");
+        assert.ok(layout.length > 0);
       });
     });
 
     describe(".getCurrentKeyboardLanguage()", () => {
       it("returns the current keyboard language", () => {
         const language = KeyboardLayout.getCurrentKeyboardLanguage();
-        expect(typeof language).toBe("string");
-        expect(language.length).toBeGreaterThan(0);
+        assert.equal(typeof language, "string");
+        assert.ok(language.length > 0);
       });
     });
 
     describe(".getInstalledKeyboardLanguages()", () => {
       it("returns an array of string keyboard languages", () => {
         const languages = KeyboardLayout.getInstalledKeyboardLanguages();
-        expect(Array.isArray(languages)).toBe(true);
+        assert.ok(Array.isArray(languages));
 
         if (!(process.platform === "win32" && process.env.CI)) {
-          expect(languages.length).toBeGreaterThan(0);
+          assert.ok(languages.length > 0);
         }
 
         return (() => {
           for (const language of languages) {
-            expect(typeof language).toBe("string");
-            expect(language.length).toBeGreaterThan(0);
+            assert.equal(typeof language, "string");
+            assert.ok(language.length > 0);
           }
         })();
       });
@@ -134,9 +134,9 @@ describe("Keyboard Layout", () => {
               timeout: 10000,
             },
           );
-          expect(result.error).toBeUndefined();
-          expect(result.signal).toBeNull();
-          expect(result.status).withContext(result.stderr).toBe(0);
+          assert.equal(result.error, undefined);
+          assert.equal(result.signal, null);
+          assert.equal(result.status, 0, result.stderr);
         }
       } finally {
         fs.rmdirSync(runtimeDirectory);
@@ -147,8 +147,8 @@ describe("Keyboard Layout", () => {
       it("returns a keymap with unmodified and shift-modified keys without blowing up (basic smoke test)", function () {
         const keymap = KeyboardLayout.getCurrentKeymap();
         console.log("KEYMAP:", keymap);
-        expect(keymap.KeyG.unmodified).toBeDefined();
-        expect(keymap.KeyG.withShift).toBeDefined();
+        assert.notEqual(keymap.KeyG.unmodified, undefined);
+        assert.notEqual(keymap.KeyG.withShift, undefined);
       });
     });
 
@@ -156,7 +156,7 @@ describe("Keyboard Layout", () => {
       it("returns an identifier for the current keyboard layout (basic smoke test)", function () {
         let layout = KeyboardLayout.getCurrentKeyboardLayout();
         console.warn("Linux keyboard layout:", layout);
-        expect(layout).toBeDefined();
+        assert.notEqual(layout, undefined);
       });
     });
   }
