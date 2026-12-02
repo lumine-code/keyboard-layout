@@ -26,7 +26,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@lumine-code/event-kit": "github:lumine-code/event-kit#6b07a0eade6e146b1d3ea3d5ca730ceae2f68b7c",
+    "@lumine-code/event-kit": "github:lumine-code/event-kit#46741d05aecac45e43c2a4c8ffadbdffc9f2dbe7",
     "node-addon-api": "^8.9.2"
   },
   "devDependencies": {
