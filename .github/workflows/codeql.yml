@@ -46,8 +46,14 @@ jobs:
       - name: Install Linux prerequisites
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libx11-dev libxkbfile-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev xkb-data
+          helper="$(mktemp -d "${RUNNER_TEMP:?}/keyboard-layout-lumine-apt.XXXXXXXX")"
+          ref=0d74e7a3dba081ed88f41f71c14e41f20d59d434
+          git -C "$helper" init --quiet
+          git -C "$helper" remote add origin https://github.com/lumine-code/lumine.git
+          git -C "$helper" sparse-checkout set --no-cone /script/install-headless-dependencies.js
+          git -C "$helper" fetch --quiet --depth=1 --no-tags --filter=blob:none origin "$ref"
+          git -C "$helper" checkout --quiet --detach "$ref"
+          node "$helper/script/install-headless-dependencies.js" libx11-dev libxkbfile-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev xkb-data
       - run: npm ci
       # cpp analysis only reports on code it watches being compiled, and the
       # step between init and analyze is the one place that happens. Build
