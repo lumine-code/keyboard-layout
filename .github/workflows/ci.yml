@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  LUMINE_RUNTIME_REVISION: ceda674cea02d31e74f3bf4eed70b2b318cb4a21
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -71,10 +74,31 @@ jobs:
         run: npm test
       - name: Validate package contents
         run: npm pack --dry-run
-      # Match the Electron version currently used by Lumine. The Node-API
-      # addon built above must also survive real renderer environment teardown.
+      - name: Read the reviewed Lumine runtime manifest
+        uses: actions/checkout@v7
+        with:
+          repository: lumine-code/lumine
+          ref: ${{ env.LUMINE_RUNTIME_REVISION }}
+          path: .lumine-runtime
+          sparse-checkout: package.json
+          sparse-checkout-cone: false
+          persist-credentials: false
+      - name: Resolve the exact Electron version
+        id: runtime
+        shell: bash
+        run: |
+          test "$(git -C .lumine-runtime rev-parse HEAD)" = "$LUMINE_RUNTIME_REVISION"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { electronVersion, devDependencies } = require('./.lumine-runtime/package.json');
+          if (!/^\d+\.\d+\.\d+$/.test(electronVersion) || devDependencies?.electron !== electronVersion) {
+            throw new Error('Lumine must declare a matching exact Electron runtime');
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `electron=${electronVersion}\n`);
+          NODE
+      # The Node-API addon built above must also survive real renderer teardown.
       - name: Install Electron for renderer lifecycle tests
-        run: npm install --prefix "${{ runner.temp }}/keyboard-layout-electron" --no-save --no-package-lock --no-audit --no-fund electron@45.0.0
+        run: npm install --prefix "${{ runner.temp }}/keyboard-layout-electron" --no-save --no-package-lock --no-audit --no-fund "electron@${{ steps.runtime.outputs.electron }}"
       - name: Test Electron renderer reloads on Linux
         if: runner.os == 'Linux'
         run: xvfb-run -a node "${{ runner.temp }}/keyboard-layout-electron/node_modules/electron/cli.js" spec/electron-smoke.js --no-sandbox
